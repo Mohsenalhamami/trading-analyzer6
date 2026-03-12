@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>محلل التداول الاحترافي</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/luxon/3.4.4/luxon.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-adapter-luxon/1.3.1/chartjs-adapter-luxon.umd.min.js"></script>
+
+<style>
+:root {
+  --bg: #06090d;
+  --surface: #0c1117;
+  --surface2: #111820;
+  --surface3: #16202b;
+  --border: #1c2a36;
+  --border2: #243344;
+  --gold: #f0c040;
+  --gold2: #c49a20;
+  --green: #00d084;
+  --green2: #00a066;
+  --red: #ff4560;
+  --red2: #cc2040;
+  --blue: #00b4d8;
+  --purple: #9b72ff;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --muted: #4a6070;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ─── TOP BAR ─── */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  backdrop-filter: blur(10px);
+}
+
+.topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.topbar-brand .dot {
+  width: 8px; height: 8px;
+  background: var(--green);
+  border-radius: 50%;
+  box-shadow: 0 0 8px var(--green);
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%,100% { opacity:1; transform:scale(1); }
+  50% { opacity:.5; transform:scale(1.3); }
+}
+
+.search-group {
+  display: flex;
+  gap: 8px;
+  flex: 1;
+  min-width: 240px;
+  max-width: 420px;
+}
+
+.search-group input {
+  flex: 1;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  padding: 8px 14px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: uppercase;
+  outline: none;
+  transition: border-color .2s;
+}
+
+.search-group input:focus { border-color: var(--gold); }
+.search-group input::placeholder { color: var(--muted); text-transform: none; font-weight: 400; }
+
+.tf-group {
+  display: flex;
+  gap: 4px;
+}
+
+.tf-btn {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 12px;
+  color: var(--text2);
+  font-size: 12px;
+  font-family: var(--font-mono);
+  cursor: pointer;
+  transition: all .15s;
+}
+
+.tf-btn:hover { border-color: var(--gold); color: var(--gold); }
+.tf-btn.active { background: var(--gold); color: #000; border-color: var(--gold); font-weight: 600; }
+
+.btn-analyze {
+  background: linear-gradient(135deg, var(--gold), var(--gold2));
+  border: none;
+  border-radius: 8px;
+  padding: 9px 20px;
+  color: #000;
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all .2s;
+  white-space: nowrap;
+}
+
+.btn-analyze:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(240,192,64,.4); }
+.btn-analyze:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+/* ─── MAIN LAYOUT ─── */
+.main {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  grid-template-rows: auto 1fr;
+  gap: 0;
+  height: calc(100vh - 61px);
+  overflow: hidden;
+}
+
+/* ─── LEFT PANEL ─── */
+.left-panel {
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--border);
+  overflow: hidden;
+}
+
+/* ─── STOCK INFO BAR ─── */
+.stock-info-bar {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 12px 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.stock-name {
+  font-size: 22px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  color: #fff;
+}
+
+.stock-price {
+  font-size: 24px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  color: var(--green);
+}
+
+.stock-change {
+  font-size: 13px;
+  font-family: var(--font-mono);
+  padding: 3px 10px;
+  border-radius: 6px;
+}
+
+.stock-change.up { background: rgba(0,208,132,.15); color: var(--green); }
+.stock-change.down { background: rgba(255,69,96,.15); color: var(--red); }
+
+.stock-meta {
+  display: flex;
+  gap: 20px;
+  margin-right: auto;
+}
+
+.meta-item { font-size: 12px; color: var(--text2); }
+.meta-item strong { color: var(--text); font-family: var(--font-mono); }
+
+/* ─── CHART AREA ─── */
+.chart-wrapper {
+  flex: 1;
+  padding: 16px 20px;
+  overflow: hidden;
+  position: relative;
+}
+
+#candleCanvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.chart-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  gap: 16px;
+  color: var(--muted);
+}
+
+.chart-placeholder .icon { font-size: 56px; opacity: .3; }
+.chart-placeholder p { font-size: 16px; }
+
+/* ─── RIGHT PANEL ─── */
+.right-panel {
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.right-panel::-webkit-scrollbar { width: 4px; }
+.right-panel::-webkit-scrollbar-track { background: transparent; }
+.right-panel::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+/* ─── ANALYSIS SECTIONS ─── */
+.analysis-section {
+  border-bottom: 1px solid var(--border);
+  padding: 16px;
+}
+
+.section-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+/* ─── TREND BADGE ─── */
+.trend-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.trend-badge.bullish { background: rgba(0,208,132,.1); border: 1px solid rgba(0,208,132,.25); color: var(--green); }
+.trend-badge.bearish { background: rgba(255,69,96,.1); border: 1px solid rgba(255,69,96,.25); color: var(--red); }
+.trend-badge.sideways { background: rgba(240,192,64,.1); border: 1px solid rgba(240,192,64,.25); color: var(--gold); }
+.trend-badge.neutral { background: rgba(148,163,184,.1); border: 1px solid rgba(148,163,184,.2); color: var(--text2); }
+
+/* ─── SIGNAL BOX ─── */
+.signal-box {
+  padding: 12px 14px;
+  border-radius: 8px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.signal-box.buy { background: rgba(0,208,132,.08); border: 1px solid rgba(0,208,132,.2); border-right: 3px solid var(--green); }
+.signal-box.sell { background: rgba(255,69,96,.08); border: 1px solid rgba(255,69,96,.2); border-right: 3px solid var(--red); }
+.signal-box.watch { background: rgba(240,192,64,.08); border: 1px solid rgba(240,192,64,.2); border-right: 3px solid var(--gold); }
+.signal-box.info { background: rgba(0,180,216,.08); border: 1px solid rgba(0,180,216,.2); border-right: 3px solid var(--blue); }
+
+.signal-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.buy .signal-label { color: var(--green); }
+.sell .signal-label { color: var(--red); }
+.watch .signal-label { color: var(--gold); }
+.info .signal-label { color: var(--blue); }
+
+/* ─── LEVELS TABLE ─── */
+.levels-table { width: 100%; font-size: 12.5px; border-collapse: collapse; }
+.levels-table tr { border-bottom: 1px solid var(--border); }
+.levels-table td { padding: 7px 4px; color: var(--text2); }
+.levels-table td:last-child { text-align: left; font-family: var(--font-mono); font-size: 12px; color: var(--text); }
+.levels-table .r-level td:last-child { color: var(--red); }
+.levels-table .s-level td:last-child { color: var(--green); }
+.levels-table .entry-level td:last-child { color: var(--gold); }
+
+/* ─── CHECKLIST ─── */
+.checklist { display: flex; flex-direction: column; gap: 6px; }
+
+.check-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--text2);
+  padding: 6px 8px;
+  border-radius: 6px;
+  transition: background .15s;
+}
+
+.check-item:hover { background: var(--surface2); }
+
+.check-dot {
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px;
+  flex-shrink: 0;
+}
+
+.check-dot.pass { background: rgba(0,208,132,.2); color: var(--green); }
+.check-dot.fail { background: rgba(255,69,96,.2); color: var(--red); }
+.check-dot.neutral { background: rgba(240,192,64,.2); color: var(--gold); }
+.check-dot.pending { background: var(--surface3); color: var(--muted); }
+
+/* ─── RR DISPLAY ─── */
+.rr-display {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 12px;
+  background: var(--surface2);
+  border-radius: 8px;
+  border: 1px solid var(--border2);
+}
+
+.rr-val { text-align: center; }
+.rr-val .label { font-size: 10px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+.rr-val .value { font-size: 18px; font-weight: 700; font-family: var(--font-mono); margin-top: 2px; }
+.rr-val .value.green { color: var(--green); }
+.rr-val .value.red { color: var(--red); }
+.rr-val .value.gold { color: var(--gold); }
+.rr-divider { width: 1px; height: 36px; background: var(--border2); }
+
+/* ─── LOADING ─── */
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(6,9,13,.85);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+  flex-direction: column;
+  gap: 16px;
+  backdrop-filter: blur(4px);
+}
+
+.loading-overlay.active { display: flex; }
+
+.spinner {
+  width: 48px; height: 48px;
+  border: 3px solid var(--border2);
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.loading-text { color: var(--gold); font-size: 14px; }
+
+/* ─── ERROR / TOAST ─── */
+.toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(80px);
+  background: var(--red2);
+  color: #fff;
+  padding: 12px 24px;
+  border-radius: 8px;
+  font-size: 13px;
+  transition: transform .3s;
+  z-index: 1000;
+}
+
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+/* ─── EMPTY STATE ─── */
+.empty-analysis {
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.empty-analysis .big { font-size: 40px; margin-bottom: 12px; display: block; }
+
+@media (max-width: 900px) {
+  .main { grid-template-columns: 1fr; grid-template-rows: 400px 1fr; }
+  .left-panel { border-left: none; border-bottom: 1px solid var(--border); }
+  .right-panel { border-right: none; max-height: 60vh; }
+}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-brand">
+    <div class="dot"></div>
+    محلل التداول الاحترافي
+  </div>
+
+  <div class="search-group">
+    <input type="text" id="symbolInput" placeholder="أدخل رمز السهم... مثال: AAPL" value="AAPL" />
+  </div>
+
+  <div class="tf-group">
+    <button class="tf-btn" data-tf="day" data-mult="1">يومي</button>
+    <button class="tf-btn active" data-tf="week" data-mult="1">أسبوعي</button>
+    <button class="tf-btn" data-tf="month" data-mult="1">شهري</button>
+  </div>
+
+  <button class="btn-analyze" id="analyzeBtn" onclick="runAnalysis()">🔍 تحليل</button>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- LEFT: CHART -->
+  <div class="left-panel">
+    <div class="stock-info-bar" id="stockInfoBar">
+      <span class="stock-name" id="stockName">—</span>
+      <span class="stock-price" id="stockPrice">—</span>
+      <span class="stock-change neutral" id="stockChange">—</span>
+      <div class="stock-meta">
+        <div class="meta-item">حجم التداول: <strong id="metaVol">—</strong></div>
+        <div class="meta-item">الأعلى: <strong id="metaHigh">—</strong></div>
+        <div class="meta-item">الأدنى: <strong id="metaLow">—</strong></div>
+        <div class="meta-item">الفتح: <strong id="metaOpen">—</strong></div>
+      </div>
+    </div>
+
+    <div class="chart-wrapper">
+      <div class="chart-placeholder" id="chartPlaceholder">
+        <span class="icon">📈</span>
+        <p>أدخل رمز السهم واضغط تحليل لعرض الرسم البياني</p>
+      </div>
+      <canvas id="candleCanvas" style="display:none;"></canvas>
+    </div>
+  </div>
+
+  <!-- RIGHT: ANALYSIS PANEL -->
+  <div class="right-panel" id="rightPanel">
+    <div class="empty-analysis" id="emptyAnalysis">
+      <span class="big">🧠</span>
+      ابدأ بإدخال رمز سهم<br>والضغط على <strong style="color:var(--gold)">تحليل</strong><br>
+      للحصول على تحليل فني كامل<br>بالمنهجية الاحترافية
+    </div>
+
+    <div id="analysisContent" style="display:none;">
+
+      <!-- TREND -->
+      <div class="analysis-section">
+        <div class="section-title">📊 هيكل السوق والاتجاه</div>
+        <div class="trend-badge neutral" id="trendBadge">⏳ جاري التحليل...</div>
+        <div id="trendDetails"></div>
+      </div>
+
+      <!-- SIGNAL -->
+      <div class="analysis-section">
+        <div class="section-title">⚡ إشارة التداول</div>
+        <div id="tradeSignal"></div>
+      </div>
+
+      <!-- LEVELS -->
+      <div class="analysis-section">
+        <div class="section-title">🧱 الدعم والمقاومة</div>
+        <table class="levels-table" id="levelsTable">
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <!-- TRADE PLAN -->
+      <div class="analysis-section">
+        <div class="section-title">🗺️ خطة التداول</div>
+        <div id="tradePlan"></div>
+        <div class="rr-display" id="rrDisplay" style="margin-top:10px;">
+          <div class="rr-val"><div class="label">دخول</div><div class="value gold" id="rrEntry">—</div></div>
+          <div class="rr-divider"></div>
+          <div class="rr-val"><div class="label">وقف الخسارة</div><div class="value red" id="rrStop">—</div></div>
+          <div class="rr-divider"></div>
+          <div class="rr-val"><div class="label">الهدف</div><div class="value green" id="rrTarget">—</div></div>
+          <div class="rr-divider"></div>
+          <div class="rr-val"><div class="label">R:R</div><div class="value gold" id="rrRatio">—</div></div>
+        </div>
+      </div>
+
+      <!-- CHECKLIST -->
+      <div class="analysis-section">
+        <div class="section-title">✅ قائمة فحص المنهجية</div>
+        <div class="checklist" id="checklistItems"></div>
+      </div>
+
+      <!-- VOLUME -->
+      <div class="analysis-section">
+        <div class="section-title">📦 تحليل الحجم</div>
+        <div id="volumeAnalysis"></div>
+      </div>
+
+      <!-- CANDLE -->
+      <div class="analysis-section">
+        <div class="section-title">🕯️ سلوك الشمعة الأخيرة</div>
+        <div id="candleAnalysis"></div>
+      </div>
+
+      <!-- TRAPS -->
+      <div class="analysis-section">
+        <div class="section-title">⚠️ الفخاخ المحتملة</div>
+        <div id="trapsAnalysis"></div>
+      </div>
+
+      <!-- VERDICT -->
+      <div class="analysis-section" style="border-bottom:none;">
+        <div class="section-title">🏆 الحكم النهائي</div>
+        <div id="finalVerdict"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- LOADING -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner"></div>
+  <div class="loading-text" id="loadingText">جاري جلب البيانات...</div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+const API_KEY = 'OCvd0KgpieIj8Nktv5Pom3QIbFmTbUp5';
+let chartInstance = null;
+let currentTF = { tf: 'week', mult: 1 };
+let allCandles = [];
+
+// TF Buttons
+document.querySelectorAll('.tf-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tf-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentTF = { tf: btn.dataset.tf, mult: parseInt(btn.dataset.mult) };
+  });
+});
+
+// Enter key
+document.getElementById('symbolInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') runAnalysis();
+});
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+function setLoading(state, text = 'جاري جلب البيانات...') {
+  const o = document.getElementById('loadingOverlay');
+  document.getElementById('loadingText').textContent = text;
+  o.classList.toggle('active', state);
+  document.getElementById('analyzeBtn').disabled = state;
+}
+
+async function runAnalysis() {
+  const sym = document.getElementById('symbolInput').value.trim().toUpperCase();
+  if (!sym) { showToast('أدخل رمز السهم أولاً'); return; }
+
+  setLoading(true, 'جاري جلب البيانات من Polygon.io...');
+
+  try {
+    // Date range: last 18 months for weekly/daily, 5 years for monthly
+    const now = new Date();
+    const from = new Date();
+    if (currentTF.tf === 'month') from.setFullYear(now.getFullYear() - 5);
+    else if (currentTF.tf === 'week') from.setFullYear(now.getFullYear() - 2);
+    else from.setMonth(now.getMonth() - 6);
+
+    const fromStr = from.toISOString().split('T')[0];
+    const toStr = now.toISOString().split('T')[0];
+
+    const baseUrl = `https://api.polygon.io/v2/aggs/ticker/${sym}/range/${currentTF.mult}/${currentTF.tf}/${fromStr}/${toStr}?adjusted=true&sort=asc&limit=500&apiKey=${API_KEY}`;
+    const url = `https://corsproxy.io/?${encodeURIComponent(baseUrl)}`;
+
+    setLoading(true, 'جاري تحليل البيانات...');
+    const res = await fetch(url);
+    const data = await res.json();
+
+    if (data.status === 'ERROR' || !data.results || data.results.length === 0) {
+      setLoading(false);
+      showToast(data.error || 'لم يتم العثور على بيانات لهذا السهم');
+      return;
+    }
+
+    allCandles = data.results;
+    setLoading(true, 'جاري رسم المخطط...');
+    renderChart(sym, allCandles);
+
+    setLoading(true, 'جاري التحليل الفني الكامل...');
+    await sleep(400);
+    doFullAnalysis(sym, allCandles);
+
+    setLoading(false);
+
+  } catch(err) {
+    setLoading(false);
+    showToast('خطأ في الاتصال: ' + err.message);
+  }
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ─── CANDLESTICK CHART ───
+function renderChart(sym, candles) {
+  document.getElementById('chartPlaceholder').style.display = 'none';
+  const canvas = document.getElementById('candleCanvas');
+  canvas.style.display = 'block';
+
+  if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+
+  // Build OHLCV data
+  const labels = candles.map(c => new Date(c.t));
+  const closes = candles.map(c => c.c);
+  const highs = candles.map(c => c.h);
+  const lows = candles.map(c => c.l);
+  const opens = candles.map(c => c.o);
+  const volumes = candles.map(c => c.v);
+
+  // Candlestick via bar chart trick (open-close range)
+  const candleData = candles.map(c => ({
+    x: new Date(c.t),
+    o: c.o, h: c.h, l: c.l, c: c.c,
+    y: [c.o, c.c]
+  }));
+
+  const colors = candles.map(c => c.c >= c.o ? 'rgba(0,208,132,0.85)' : 'rgba(255,69,96,0.85)');
+  const borderColors = candles.map(c => c.c >= c.o ? '#00d084' : '#ff4560');
+
+  // MA calculations
+  const ma20 = calcMA(closes, 20);
+  const ma50 = calcMA(closes, 50);
+
+  const ctx = canvas.getContext('2d');
+  chartInstance = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'OHLC',
+          data: candleData.map(d => [d.o, d.c]),
+          backgroundColor: colors,
+          borderColor: borderColors,
+          borderWidth: 1,
+          borderSkipped: false,
+          barPercentage: 0.6,
+          categoryPercentage: 0.8,
+          yAxisID: 'y',
+          order: 2
+        },
+        {
+          label: 'MA20',
+          data: labels.map((l,i) => ma20[i]),
+          type: 'line',
+          borderColor: '#f0c040',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          tension: 0.3,
+          yAxisID: 'y',
+          order: 1
+        },
+        {
+          label: 'MA50',
+          data: labels.map((l,i) => ma50[i]),
+          type: 'line',
+          borderColor: '#00b4d8',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          tension: 0.3,
+          yAxisID: 'y',
+          order: 1
+        },
+        {
+          label: 'حجم',
+          data: volumes,
+          type: 'bar',
+          backgroundColor: colors.map(c => c.replace('0.85', '0.25')),
+          yAxisID: 'yVol',
+          order: 3,
+          barPercentage: 0.8
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 600 },
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          labels: {
+            color: '#4a6070',
+            font: { size: 11 },
+            filter: item => item.datasetIndex > 0
+          }
+        },
+        tooltip: {
+          backgroundColor: '#0c1117',
+          borderColor: '#1c2a36',
+          borderWidth: 1,
+          titleColor: '#e2e8f0',
+          bodyColor: '#94a3b8',
+          callbacks: {
+            title: items => {
+              const d = candles[items[0].dataIndex];
+              return new Date(d.t).toLocaleDateString('ar-SA');
+            },
+            label: item => {
+              if (item.datasetIndex === 0) {
+                const d = candles[item.dataIndex];
+                return [`فتح: ${d.o.toFixed(2)}`, `أعلى: ${d.h.toFixed(2)}`, `أدنى: ${d.l.toFixed(2)}`, `إغلاق: ${d.c.toFixed(2)}`];
+              }
+              return null;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          type: 'time',
+          time: { unit: currentTF.tf === 'day' ? 'week' : currentTF.tf === 'week' ? 'month' : 'year' },
+          grid: { color: '#0d1a24' },
+          ticks: { color: '#4a6070', font: { size: 10 } }
+        },
+        y: {
+          position: 'right',
+          grid: { color: '#0d1a24' },
+          ticks: { color: '#94a3b8', font: { size: 11, family: 'JetBrains Mono' } }
+        },
+        yVol: {
+          position: 'left',
+          max: Math.max(...volumes) * 5,
+          grid: { display: false },
+          ticks: { display: false }
+        }
+      }
+    }
+  });
+
+  // Update stock info
+  const last = candles[candles.length - 1];
+  const prev = candles[candles.length - 2];
+  const chg = ((last.c - prev.c) / prev.c * 100).toFixed(2);
+  const isUp = last.c >= prev.c;
+
+  document.getElementById('stockName').textContent = sym;
+  document.getElementById('stockPrice').textContent = '$' + last.c.toFixed(2);
+  document.getElementById('stockPrice').style.color = isUp ? 'var(--green)' : 'var(--red)';
+
+  const chgEl = document.getElementById('stockChange');
+  chgEl.textContent = (isUp ? '▲ +' : '▼ ') + chg + '%';
+  chgEl.className = 'stock-change ' + (isUp ? 'up' : 'down');
+
+  document.getElementById('metaVol').textContent = formatVol(last.v);
+  document.getElementById('metaHigh').textContent = '$' + last.h.toFixed(2);
+  document.getElementById('metaLow').textContent = '$' + last.l.toFixed(2);
+  document.getElementById('metaOpen').textContent = '$' + last.o.toFixed(2);
+}
+
+// ─── MOVING AVERAGE ───
+function calcMA(data, period) {
+  return data.map((_, i) => {
+    if (i < period - 1) return null;
+    const slice = data.slice(i - period + 1, i + 1);
+    return slice.reduce((a,b) => a+b, 0) / period;
+  });
+}
+
+function formatVol(v) {
+  if (v >= 1e9) return (v/1e9).toFixed(1) + 'B';
+  if (v >= 1e6) return (v/1e6).toFixed(1) + 'M';
+  if (v >= 1e3) return (v/1e3).toFixed(1) + 'K';
+  return v.toString();
+}
+
+// ─── FULL ANALYSIS ENGINE ───
+function doFullAnalysis(sym, candles) {
+  if (candles.length < 10) return;
+
+  document.getElementById('emptyAnalysis').style.display = 'none';
+  document.getElementById('analysisContent').style.display = 'block';
+
+  const closes = candles.map(c => c.c);
+  const highs = candles.map(c => c.h);
+  const lows = candles.map(c => c.l);
+  const volumes = candles.map(c => c.v);
+  const n = candles.length;
+
+  const last = candles[n-1];
+  const prev = candles[n-2];
+  const prev3 = candles.slice(-3);
+  const recent = candles.slice(-20);
+
+  // ─── TREND DETECTION ───
+  const ma20 = calcMA(closes, 20);
+  const ma50 = calcMA(closes, 50);
+  const ma20Last = ma20[n-1];
+  const ma50Last = ma50[n-1];
+  const currentClose = last.c;
+
+  // Higher highs / lower lows
+  const recentHighs = candles.slice(-10).map(c => c.h);
+  const recentLows = candles.slice(-10).map(c => c.l);
+  const hh = recentHighs[recentHighs.length-1] > recentHighs[0];
+  const hl = recentLows[recentLows.length-1] > recentLows[0];
+  const lh = recentHighs[recentHighs.length-1] < recentHighs[0];
+  const ll = recentLows[recentLows.length-1] < recentLows[0];
+
+  let trendType = 'sideways';
+  let trendScore = 0;
+
+  if (currentClose > ma20Last && ma20Last > ma50Last) trendScore += 2;
+  if (currentClose < ma20Last && ma20Last < ma50Last) trendScore -= 2;
+  if (hh && hl) trendScore += 2;
+  if (lh && ll) trendScore -= 2;
+  if (currentClose > ma20Last) trendScore += 1;
+  else trendScore -= 1;
+
+  if (trendScore >= 3) trendType = 'bullish';
+  else if (trendScore <= -3) trendType = 'bearish';
+  else trendType = 'sideways';
+
+  const trendBadge = document.getElementById('trendBadge');
+  const trendLabels = { bullish: '📈 اتجاه صعودي قوي', bearish: '📉 اتجاه هبوطي', sideways: '↔️ حركة جانبية' };
+  trendBadge.textContent = trendLabels[trendType];
+  trendBadge.className = 'trend-badge ' + (trendType === 'bullish' ? 'bullish' : trendType === 'bearish' ? 'bearish' : 'sideways');
+
+  const trendDetails = document.getElementById('trendDetails');
+  trendDetails.innerHTML = `
+    <div class="signal-box info" style="margin-top:8px;">
+      <div class="signal-label">تفاصيل الهيكل</div>
+      السعر ${currentClose > ma20Last ? 'فوق' : 'تحت'} MA20 (${ma20Last?.toFixed(2) || '—'}) &nbsp;|&nbsp;
+      ${hh && hl ? '✅ قمم وقيعان أعلى' : lh && ll ? '❌ قمم وقيعان أدنى' : '↔️ هيكل جانبي'}<br>
+      MA20: <strong style="color:var(--gold)">${ma20Last?.toFixed(2) || '—'}</strong> &nbsp;
+      MA50: <strong style="color:var(--blue)">${ma50Last?.toFixed(2) || '—'}</strong>
+    </div>`;
+
+  // ─── SUPPORT & RESISTANCE ───
+  const period52High = Math.max(...highs.slice(-52));
+  const period52Low = Math.min(...lows.slice(-52));
+  const period20High = Math.max(...highs.slice(-20));
+  const period20Low = Math.min(...lows.slice(-20));
+
+  // Pivot
+  const pivot = (last.h + last.l + last.c) / 3;
+  const r1 = 2 * pivot - last.l;
+  const s1 = 2 * pivot - last.h;
+  const r2 = pivot + (last.h - last.l);
+  const s2 = pivot - (last.h - last.l);
+
+  const levelsBody = document.querySelector('#levelsTable tbody');
+  levelsBody.innerHTML = `
+    <tr class="r-level"><td>🔴 مقاومة 52 أسبوع</td><td>$${period52High.toFixed(2)}</td></tr>
+    <tr class="r-level"><td>🔴 مقاومة R2 (بيفوت)</td><td>$${r2.toFixed(2)}</td></tr>
+    <tr class="r-level"><td>🔴 مقاومة R1</td><td>$${r1.toFixed(2)}</td></tr>
+    <tr class="r-level"><td>🔴 أعلى 20 شمعة</td><td>$${period20High.toFixed(2)}</td></tr>
+    <tr style="background:rgba(240,192,64,.05)"><td style="color:var(--gold)">⭐ السعر الحالي</td><td style="color:var(--gold);font-family:var(--font-mono)">${currentClose.toFixed(2)}</td></tr>
+    <tr class="s-level"><td>🟢 أدنى 20 شمعة</td><td>$${period20Low.toFixed(2)}</td></tr>
+    <tr class="s-level"><td>🟢 دعم S1</td><td>$${s1.toFixed(2)}</td></tr>
+    <tr class="s-level"><td>🟢 دعم S2</td><td>$${s2.toFixed(2)}</td></tr>
+    <tr class="s-level"><td>🟢 دعم 52 أسبوع</td><td>$${period52Low.toFixed(2)}</td></tr>
+  `;
+
+  // ─── CANDLE PATTERN ANALYSIS ───
+  const candleBody = Math.abs(last.c - last.o);
+  const candleRange = last.h - last.l;
+  const upperWick = last.h - Math.max(last.c, last.o);
+  const lowerWick = Math.min(last.c, last.o) - last.l;
+  const isBullishCandle = last.c > last.o;
+  const isEngulfing = Math.abs(last.c - last.o) > Math.abs(prev.c - prev.o) * 1.3;
+  const isPinBar = (lowerWick > candleBody * 2 && isBullishCandle) || (upperWick > candleBody * 2 && !isBullishCandle);
+  const isDoji = candleBody < candleRange * 0.1;
+
+  let candleMsg = '';
+  if (isDoji) candleMsg = `<div class="signal-box watch"><div class="signal-label">دوجي — تردد</div>الشمعة تعكس توازن بين البائعين والمشترين — انتظر تأكيد الاتجاه</div>`;
+  else if (isPinBar && isBullishCandle) candleMsg = `<div class="signal-box buy"><div class="signal-label">Pin Bar صعودي</div>ذيل سفلي طويل يدل على رفض قوي للأسعار المنخفضة — إشارة دعم</div>`;
+  else if (isPinBar && !isBullishCandle) candleMsg = `<div class="signal-box sell"><div class="signal-label">Pin Bar هبوطي</div>ذيل علوي طويل يدل على رفض الأسعار المرتفعة — إشارة مقاومة</div>`;
+  else if (isEngulfing && isBullishCandle) candleMsg = `<div class="signal-box buy"><div class="signal-label">ابتلاع صعودي</div>الشمعة الأخيرة ابتلعت الشمعة السابقة — قوة شرائية</div>`;
+  else if (isEngulfing && !isBullishCandle) candleMsg = `<div class="signal-box sell"><div class="signal-label">ابتلاع هبوطي</div>الشمعة الأخيرة ابتلعت الشمعة السابقة — قوة بيعية</div>`;
+  else candleMsg = `<div class="signal-box info"><div class="signal-label">شمعة ${isBullishCandle ? 'صعودية' : 'هبوطية'}</div>إغلاق ${isBullishCandle ? 'أعلى من الفتح' : 'أدنى من الفتح'} — نسبة الجسم ${(candleBody/candleRange*100).toFixed(0)}% من المدى الكامل</div>`;
+
+  document.getElementById('candleAnalysis').innerHTML = candleMsg;
+
+  // ─── VOLUME ANALYSIS ───
+  const avgVol = volumes.slice(-20).reduce((a,b) => a+b, 0) / 20;
+  const lastVol = last.v;
+  const volRatio = lastVol / avgVol;
+  const dryPullback = !isBullishCandle && volRatio < 0.7;
+  const breakoutVol = volRatio > 1.5;
+
+  let volMsg = '';
+  if (breakoutVol && isBullishCandle) volMsg = `<div class="signal-box buy"><div class="signal-label">حجم اختراق</div>الحجم ${(volRatio).toFixed(1)}x فوق المتوسط مع شمعة صعودية ✅ تأكيد قوي</div>`;
+  else if (breakoutVol && !isBullishCandle) volMsg = `<div class="signal-box sell"><div class="signal-label">حجم بيعي مرتفع</div>الحجم ${(volRatio).toFixed(1)}x فوق المتوسط مع شمعة هبوطية ⚠️</div>`;
+  else if (dryPullback) volMsg = `<div class="signal-box buy"><div class="signal-label">سحب جاف (Dry Pullback)</div>تراجع بحجم منخفض (${(volRatio).toFixed(1)}x) — علامة ضعف البائعين ✅</div>`;
+  else volMsg = `<div class="signal-box info"><div class="signal-label">حجم طبيعي</div>الحجم ${(volRatio).toFixed(1)}x من المتوسط — ${formatVol(lastVol)} مقابل متوسط ${formatVol(Math.round(avgVol))}</div>`;
+
+  document.getElementById('volumeAnalysis').innerHTML = volMsg;
+
+  // ─── TRADE SIGNAL ───
+  let signalType = 'watch';
+  let signalTitle = '👀 مراقبة';
+  let signalText = '';
+
+  const nearSupport = currentClose <= s1 * 1.02 && currentClose >= s1 * 0.98;
+  const nearResistance = currentClose >= r1 * 0.98 && currentClose <= r1 * 1.02;
+  const abovePivot = currentClose > pivot;
+
+  if (trendType === 'bullish' && (isBullishCandle || isPinBar) && (breakoutVol || dryPullback)) {
+    signalType = 'buy';
+    signalTitle = '🟢 إشارة شراء';
+    signalText = `تقاطع إيجابي: اتجاه صعودي + شمعة قوية + تأكيد حجمي. السعر فوق MA20 و MA50.`;
+  } else if (trendType === 'bearish' && !isBullishCandle && breakoutVol) {
+    signalType = 'sell';
+    signalTitle = '🔴 إشارة بيع / تفادي';
+    signalText = `اتجاه هبوطي مع حجم بيعي مرتفع. يُنصح بالابتعاد أو البيع على المكشوف.`;
+  } else if (trendType === 'bullish' && nearSupport) {
+    signalType = 'buy';
+    signalTitle = '🟢 فرصة شراء عند الدعم';
+    signalText = `السعر قرب منطقة دعم S1 (${s1.toFixed(2)}) في سياق اتجاه صعودي. راقب تأكيد الارتداد.`;
+  } else {
+    signalType = 'watch';
+    signalTitle = '🟡 انتظار وترقب';
+    signalText = `الإعداد غير مكتمل بعد. انتظر تقاطع أوضح أو اختبار منطقة دعم/مقاومة محددة.`;
+  }
+
+  document.getElementById('tradeSignal').innerHTML = `
+    <div class="signal-box ${signalType}">
+      <div class="signal-label">${signalTitle}</div>
+      ${signalText}
+    </div>`;
+
+  // ─── TRADE PLAN ───
+  let entry, stop, target;
+
+  if (signalType === 'buy') {
+    entry = currentClose;
+    stop = Math.min(last.l, s1) * 0.995;
+    target = r1;
+  } else if (signalType === 'sell') {
+    entry = currentClose;
+    stop = Math.max(last.h, r1) * 1.005;
+    target = s1;
+  } else {
+    entry = currentClose;
+    stop = period20Low * 0.995;
+    target = r1;
+  }
+
+  const risk = Math.abs(entry - stop);
+  const reward = Math.abs(target - entry);
+  const rr = (reward / risk).toFixed(1);
+
+  document.getElementById('rrEntry').textContent = '$' + entry.toFixed(2);
+  document.getElementById('rrStop').textContent = '$' + stop.toFixed(2);
+  document.getElementById('rrTarget').textContent = '$' + target.toFixed(2);
+  document.getElementById('rrRatio').textContent = '1:' + rr;
+  document.getElementById('rrRatio').style.color = parseFloat(rr) >= 2 ? 'var(--green)' : parseFloat(rr) >= 1 ? 'var(--gold)' : 'var(--red)';
+
+  const planEl = document.getElementById('tradePlan');
+  planEl.innerHTML = `
+    <div class="signal-box ${parseFloat(rr) >= 2 ? 'buy' : 'watch'}">
+      <div class="signal-label">نسبة المخاطرة/المكافأة: 1:${rr}</div>
+      ${parseFloat(rr) >= 2 ? '✅ نسبة ممتازة — تستحق الدخول' : parseFloat(rr) >= 1.5 ? '⚠️ نسبة مقبولة' : '❌ نسبة ضعيفة — تجنب الدخول'}
+    </div>`;
+
+  // ─── CHECKLIST ───
+  const checks = [
+    { label: 'الاتجاه واضح (الاتجاه قبل التجارة)', pass: trendType !== 'sideways' },
+    { label: 'السعر فوق MA20', pass: currentClose > ma20Last },
+    { label: 'السعر فوق MA50', pass: currentClose > ma50Last },
+    { label: 'هيكل قمم وقيعان صاعد', pass: hh && hl },
+    { label: 'شمعة تأكيد (ليست دوجي)', pass: !isDoji },
+    { label: 'حجم يدعم الحركة', pass: breakoutVol || dryPullback },
+    { label: 'نسبة R:R >= 2', pass: parseFloat(rr) >= 2 },
+    { label: 'الدخول ليس في منطقة مقاومة', pass: currentClose < r1 * 0.98 },
+    { label: 'وقف الخسارة محدد', pass: true },
+    { label: 'الإعداد نظيف (تقاطع كافٍ)', pass: signalType === 'buy' || signalType === 'sell' },
+  ];
+
+  const cl = document.getElementById('checklistItems');
+  cl.innerHTML = checks.map(c => `
+    <div class="check-item">
+      <div class="check-dot ${c.pass ? 'pass' : 'fail'}">${c.pass ? '✓' : '✗'}</div>
+      <span style="color:${c.pass ? 'var(--text)' : 'var(--muted)'}">${c.label}</span>
+    </div>`).join('');
+
+  const passCount = checks.filter(c => c.pass).length;
+  cl.innerHTML += `
+    <div class="signal-box ${passCount >= 7 ? 'buy' : passCount >= 5 ? 'watch' : 'sell'}" style="margin-top:8px;">
+      <div class="signal-label">نتيجة القائمة</div>
+      ${passCount}/10 شروط مكتملة — ${passCount >= 7 ? 'إعداد قوي ✅' : passCount >= 5 ? 'إعداد متوسط ⚠️' : 'إعداد ضعيف ❌'}
+    </div>`;
+
+  // ─── TRAPS ───
+  const trapsEl = document.getElementById('trapsAnalysis');
+  const traps = [];
+
+  if (currentClose >= period52High * 0.98) traps.push({ type:'watch', label:'قرب قمة 52 أسبوع', text:'السعر بالقرب من أعلى مستوى — احذر الاختراق الزائف' });
+  if (nearResistance) traps.push({ type:'sell', label:'دخول عند مقاومة', text:`السعر قرب R1 (${r1.toFixed(2)}) — خطر الدخول المتأخر` });
+  if (!breakoutVol && (last.c > period20High)) traps.push({ type:'watch', label:'اختراق بدون حجم', text:'اختراق بحجم ضعيف — محتمل أن يكون فخاً' });
+  if (trendType === 'sideways') traps.push({ type:'watch', label:'حركة جانبية', text:'السوق في نطاق — تجنب الدخول في المنتصف' });
+
+  if (traps.length === 0) {
+    trapsEl.innerHTML = `<div class="signal-box buy"><div class="signal-label">لا فخاخ واضحة</div>الإعداد نظيف نسبياً من المخاطر الواضحة ✅</div>`;
+  } else {
+    trapsEl.innerHTML = traps.map(t => `
+      <div class="signal-box ${t.type}" style="margin-bottom:6px;">
+        <div class="signal-label">⚠️ ${t.label}</div>${t.text}
+      </div>`).join('');
+  }
+
+  // ─── FINAL VERDICT ───
+  const verdict = document.getElementById('finalVerdict');
+  const score = passCount;
+
+  let verdictClass, verdictIcon, verdictTitle, verdictBody;
+
+  if (score >= 7 && signalType === 'buy') {
+    verdictClass = 'buy'; verdictIcon = '🏆'; verdictTitle = 'إعداد نظيف — قابل للتنفيذ';
+    verdictBody = `الشروط مكتملة. دخول عند ${entry.toFixed(2)}، وقف عند ${stop.toFixed(2)}، هدف ${target.toFixed(2)}. نسبة 1:${rr}.`;
+  } else if (score >= 5) {
+    verdictClass = 'watch'; verdictIcon = '👀'; verdictTitle = 'انتظر تأكيداً أوضح';
+    verdictBody = `الإعداد ناقص. راقب الشمعة القادمة وتأكد من الحجم قبل الدخول.`;
+  } else {
+    verdictClass = 'sell'; verdictIcon = '🚫'; verdictTitle = 'ليس وقت الدخول';
+    verdictBody = `الشروط غير مكتملة (${score}/10). تجنب الدخول — احترم منهجيتك والانضباط هو الحافة.`;
+  }
+
+  verdict.innerHTML = `
+    <div class="signal-box ${verdictClass}" style="padding:16px;">
+      <div class="signal-label" style="font-size:13px;">${verdictIcon} ${verdictTitle}</div>
+      <div style="margin-top:6px;color:var(--text);font-size:13.5px;line-height:1.7;">${verdictBody}</div>
+    </div>
+    <div style="text-align:center;margin-top:12px;font-size:11px;color:var(--muted);">
+      ⚠️ هذا تحليل تعليمي — ليس توصية استثمارية
+    </div>`;
+}
+
+// Auto-run on load
+window.addEventListener('load', () => {
+  setTimeout(runAnalysis, 500);
+});
+</script>
+</body>
+</html>
